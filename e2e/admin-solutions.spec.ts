@@ -85,6 +85,8 @@ test("карточка: создать с фото → на сайте → ск�
   expect(updated.ok()).toBe(true);
   expect((await updated.json()).solution.isPublished).toBe(false);
 
+  await page.bringToFront();
+  await page.getByRole("tab", { name: "Лаборатория решений" }).click();
   // Удалить — вместе с загруженным фото
   page.once("dialog", (d) => d.accept());
   await row.getByRole("button", { name: "Удалить" }).click();
