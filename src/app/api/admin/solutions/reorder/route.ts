@@ -11,7 +11,7 @@ const ReorderSchema = z.object({ ids: z.array(z.string().min(1)).min(1).max(200)
 
 /** POST /api/admin/solutions/reorder { ids } — порядок карточек на витрине */
 export async function POST(req: NextRequest) {
-  if (!adminUser()) return unauthorized();
+  if (!(await adminUser())) return unauthorized();
 
   let ids: string[];
   try {

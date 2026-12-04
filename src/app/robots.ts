@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { SITE_URL } from "@/lib/seo/profile";
+import { SITE_INDEXABLE, SITE_URL } from "@/lib/seo/profile";
 
 /**
  * /robots.txt
@@ -52,6 +52,7 @@ const AI_CRAWLERS = [
 const DISALLOW = ["/admin", "/api/"];
 
 export default function robots(): MetadataRoute.Robots {
+  if (!SITE_INDEXABLE) return { rules: { userAgent: "*", disallow: "/" } };
   return {
     rules: [
       { userAgent: "*", allow: "/", disallow: DISALLOW },

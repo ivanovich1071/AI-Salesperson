@@ -34,8 +34,7 @@ const InputSchema = z.object({
       pendingQuestions: z.array(z.string()).optional().default([]),
       missingCompanyFields: z.array(z.string()).optional().default([]),
     })
-    .optional()
-    .default({}),
+    .prefault({}),
 });
 
 const STEP_NAMES: Record<number, string> = {

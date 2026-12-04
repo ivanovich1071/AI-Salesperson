@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import type { LabSolution as Row } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { SITE_URL } from "@/lib/seo/profile";
 import defaults from "./defaults.json";
 import { TONES, type LabSolution, type StatusTone } from "./schema";
 
@@ -17,6 +18,13 @@ function toTone(v: string): StatusTone {
   return (TONES as readonly string[]).includes(v) ? (v as StatusTone) : "ready";
 }
 
+function liveUrlForSite(url: string | null | undefined): string | undefined {
+  return url?.replace(
+    /^https:\/\/vibemind\.by(?=\/calendar\/demo\.html(?:[?#]|$))/i,
+    new URL(SITE_URL).origin,
+  );
+}
+
 export function fromRow(r: Row): LabSolution {
   return {
     id: r.id,
@@ -27,7 +35,7 @@ export function fromRow(r: Row): LabSolution {
     tags: parseList(r.tags),
     status: r.status,
     tone: toTone(r.tone),
-    liveUrl: r.liveUrl ?? undefined,
+    liveUrl: liveUrlForSite(r.liveUrl),
     liveLabel: r.liveLabel ?? undefined,
     note: r.note ?? undefined,
     icon: r.icon,
@@ -44,6 +52,7 @@ function fallback(): LabSolution[] {
   return defaults.map((d, i) => ({
     id: `default-${i}`,
     ...d,
+    liveUrl: liveUrlForSite(d.liveUrl),
     tone: toTone(d.tone),
     sortOrder: i,
     isPublished: true,

@@ -11,7 +11,7 @@ export const runtime = "nodejs";
  * Файл, так и не попавший в карточку, остается лежать — это пара сотен КБ.
  */
 export async function POST(req: NextRequest) {
-  if (!adminUser()) return unauthorized();
+  if (!(await adminUser())) return unauthorized();
 
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");

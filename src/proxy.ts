@@ -70,7 +70,7 @@ function tooMany(retryAfterSec: number) {
   );
 }
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   // E2E-прогон дергает роуты очередями — лимиты его гарантированно уронят
   if (process.env.RATE_LIMIT_DISABLED === "1") return NextResponse.next();
 

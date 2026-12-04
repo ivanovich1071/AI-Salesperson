@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 
 /** GET /api/admin/solutions — все карточки, включая скрытые */
 export async function GET() {
-  if (!adminUser()) return unauthorized();
+  if (!(await adminUser())) return unauthorized();
   const rows = await prisma.labSolution.findMany({
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
   });
@@ -18,7 +18,7 @@ export async function GET() {
 
 /** POST /api/admin/solutions — новая карточка (встает в конец витрины) */
 export async function POST(req: NextRequest) {
-  const user = adminUser();
+  const user = await adminUser();
   if (!user) return unauthorized();
 
   let input;

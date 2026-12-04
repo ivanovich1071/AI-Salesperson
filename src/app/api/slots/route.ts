@@ -29,7 +29,7 @@ const AddSlotsSchema = z.object({
 
 /** POST /api/slots — добавить слоты (только админ): { date, times: ["10:00","14:00"] } */
 export async function POST(req: NextRequest) {
-  if (!isAdminRequest()) {
+  if (!(await isAdminRequest())) {
     return NextResponse.json({ error: "Требуется вход в админку." }, { status: 401 });
   }
   try {
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
 
 /** DELETE /api/slots?id=... — удалить слот (только админ) */
 export async function DELETE(req: NextRequest) {
-  if (!isAdminRequest()) {
+  if (!(await isAdminRequest())) {
     return NextResponse.json({ error: "Требуется вход в админку." }, { status: 401 });
   }
   try {

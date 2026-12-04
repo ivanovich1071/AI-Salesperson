@@ -3,7 +3,7 @@ import Script from "next/script";
 import "./globals.css";
 import JsonLd from "@/components/seo/JsonLd";
 import { graph, organizationLd, websiteLd } from "@/lib/seo/jsonLd";
-import { SITE_URL } from "@/lib/seo/profile";
+import { SITE_INDEXABLE, SITE_URL } from "@/lib/seo/profile";
 
 /**
  * Базовый адрес сайта берем из общего профиля (`src/lib/seo/profile.ts`) — тем же
@@ -23,6 +23,9 @@ const OG_IMAGE = {
   height: 630,
   alt: "ИИ, который усиливает профессионалов и команды",
 };
+
+const metrikaId = process.env.YANDEX_METRIKA_ID ??
+  (new URL(SITE_URL).origin === "https://vibemind.by" ? "114145936" : "");
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -52,7 +55,7 @@ export const metadata: Metadata = {
   creator: "ВайбМайнд",
   publisher: "ВайбМайнд",
   // Явное разрешение поисковикам: часть из них считает молчание запретом
-  robots: {
+  robots: SITE_INDEXABLE ? {
     index: true,
     follow: true,
     googleBot: {
@@ -62,7 +65,7 @@ export const metadata: Metadata = {
       "max-image-preview": "large",
       "max-video-preview": -1,
     },
-  },
+  } : { index: false, follow: false },
   openGraph: {
     type: "website",
     locale: "ru_RU",
@@ -105,19 +108,19 @@ export default function RootLayout({
       </head>
       <body>
         {children}
-        <Script id="yandex-metrika" strategy="afterInteractive">{`
+        {/^[1-9]\d{0,14}$/.test(metrikaId) && <Script id="yandex-metrika" strategy="afterInteractive">{`
           (function(m,e,t,r,i,k,a){
             m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
             m[i].l=1*new Date();
             k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a);
           })(window,document,"script","https://mc.yandex.ru/metrika/tag.js","ym");
-          ym(114145936, "init", { clickmap:true, trackLinks:true, accurateTrackBounce:true, webvisor:true });
+          ym(${metrikaId}, "init", { clickmap:true, trackLinks:true, accurateTrackBounce:true, webvisor:true });
           (function(){
             function page(){ return location.pathname + location.search; }
             var previous=page();
             function track(){
               var current=page();
-              if(current!==previous){ previous=current; ym(114145936,"hit",location.href); }
+              if(current!==previous){ previous=current; ym(${metrikaId},"hit",location.href); }
             }
             var push=history.pushState;
             history.pushState=function(){ var result=push.apply(this,arguments); track(); return result; };
@@ -125,7 +128,7 @@ export default function RootLayout({
             history.replaceState=function(){ var result=replace.apply(this,arguments); track(); return result; };
             addEventListener("popstate",track);
           })();
-        `}</Script>
+        `}</Script>}
       </body>
     </html>
   );

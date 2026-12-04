@@ -23,6 +23,7 @@ export async function POST(req: NextRequest) {
     const res = NextResponse.json({ ok: true, user });
     res.cookies.set(ADMIN_COOKIE, makeSessionToken(user), {
       httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
       maxAge: SESSION_TTL_MS / 1000, // 8 часов
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
 
 /** GET /api/admin/login — кто вошел (для шапки админки) */
 export async function GET() {
-  const user = adminUser();
+  const user = await adminUser();
   if (!user) return NextResponse.json({ error: "Требуется вход в админку." }, { status: 401 });
   return NextResponse.json({ user });
 }
@@ -43,6 +44,12 @@ export async function GET() {
 /** DELETE /api/admin/login — выход */
 export async function DELETE() {
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(ADMIN_COOKIE, "", { httpOnly: true, path: "/", maxAge: 0 });
+  res.cookies.set(ADMIN_COOKIE, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
   return res;
 }

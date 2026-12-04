@@ -69,11 +69,21 @@ test("карточка: создать с фото → на сайте → ск�
     "https://example.com/demo"
   );
 
+  await page.bringToFront();
+  await page.getByRole("tab", { name: "Лаборатория решений" }).click();
   // Скрыть — пропала с сайта, но осталась в админке
   await row.getByRole("button", { name: "Скрыть" }).click();
   await expect(page.getByText(`«${name}» скрыта с сайта.`)).toBeVisible();
   await site.reload();
   await expect(site.locator("#solutions button").filter({ hasText: name })).toHaveCount(0);
+
+  const list = await (await page.request.get("/api/admin/solutions")).json();
+  const hidden = list.solutions.find((solution: { name: string }) => solution.name === name);
+  const updated = await page.request.patch(`/api/admin/solutions/${hidden.id}`, {
+    data: { note: "Правка скрытой карточки" },
+  });
+  expect(updated.ok()).toBe(true);
+  expect((await updated.json()).solution.isPublished).toBe(false);
 
   // Удалить — вместе с загруженным фото
   page.once("dialog", (d) => d.accept());

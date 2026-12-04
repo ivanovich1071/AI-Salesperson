@@ -51,7 +51,7 @@ export const BookingInputSchema = z.object({
   company: z.string().min(1),
   email: z.string().email(),
   phone: z.string().min(5),
-  summary: z.record(z.unknown()).optional().default({}),
+  summary: z.record(z.string(), z.unknown()).optional().default({}),
   totalCost: z.number().int().nonnegative().optional().default(0),
 });
 export type BookingInput = z.infer<typeof BookingInputSchema>;

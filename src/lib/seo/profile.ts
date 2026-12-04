@@ -13,6 +13,9 @@
 /** Базовый адрес. Тот же источник, что и в src/app/layout.tsx. */
 export const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL ?? "https://vibemind.by";
+export const SITE_INDEXABLE =
+  process.env.SITE_INDEXABLE === "1" ||
+  (process.env.SITE_INDEXABLE !== "0" && new URL(SITE_URL).origin === "https://vibemind.by");
 
 export const ORG = {
   name: "ВайбМайнд",

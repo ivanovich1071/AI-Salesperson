@@ -66,7 +66,7 @@ const lines = (maxItems: number) =>
  * (/images/lab/…) или загруженные через админку (/uploads/lab/…). Чужой адрес
  * в карточку не подставить.
  */
-export const LabSolutionInput = z.object({
+const LabSolutionFields = z.object({
   name: z.string().trim().min(1, "Нужно название").max(80),
   role: z.string().trim().min(1, "Нужна роль").max(160),
   task: z.string().trim().min(1, "Нужна задача").max(600),
@@ -80,7 +80,7 @@ export const LabSolutionInput = z.object({
   ),
   liveLabel: optionalText(40),
   note: optionalText(1200),
-  icon: z.string().trim().max(30).default("lab"),
+  icon: z.string().trim().max(30),
   photo: optionalText(200).refine(
     (v) =>
       v === null ||
@@ -88,6 +88,12 @@ export const LabSolutionInput = z.object({
       /^\/uploads\/lab\/[\w.-]+$/.test(v),
     "Фото — только загруженное через админку"
   ),
-  isPublished: z.boolean().default(true),
+  isPublished: z.boolean(),
 });
+
+export const LabSolutionInput = LabSolutionFields.extend({
+  icon: LabSolutionFields.shape.icon.default("lab"),
+  isPublished: LabSolutionFields.shape.isPublished.default(true),
+});
+export const LabSolutionPatch = LabSolutionFields.partial();
 export type LabSolutionInputT = z.infer<typeof LabSolutionInput>;

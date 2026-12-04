@@ -7,7 +7,7 @@ const COOKIE_NAME = "admin_session";
 export const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 
 function secret(): string {
-  return process.env.ADMIN_SESSION_SECRET || "dev-secret";
+  return process.env.ADMIN_SESSION_SECRET || (process.env.NODE_ENV === "production" ? "" : "dev-secret");
 }
 
 function sign(payload: string): string {
@@ -30,13 +30,22 @@ function safeEqual(a: string, b: string): boolean {
  */
 export function adminUsers(): Map<string, string> {
   const users = new Map<string, string>();
-  users.set(process.env.ADMIN_USER || "admin", process.env.ADMIN_PASSWORD || "demo2026");
+  if (process.env.NODE_ENV === "production") {
+    if (secret().length < 32) return users;
+    const user = process.env.ADMIN_USER;
+    const password = process.env.ADMIN_PASSWORD;
+    if (user && password && password !== "demo2026") users.set(user, password);
+  } else {
+    users.set(process.env.ADMIN_USER || "admin", process.env.ADMIN_PASSWORD || "demo2026");
+  }
   for (const pair of (process.env.ADMIN_USERS || "").split(";")) {
     const i = pair.indexOf(":");
     if (i <= 0) continue;
     const login = pair.slice(0, i).trim();
     const password = pair.slice(i + 1).trim();
-    if (login && password) users.set(login, password);
+    if (login && password && (process.env.NODE_ENV !== "production" || password !== "demo2026")) {
+      users.set(login, password);
+    }
   }
   return users;
 }
@@ -82,13 +91,14 @@ export function verifySessionToken(
 }
 
 /** Кто вошел в админку (по cookie-сессии), или null */
-export function adminUser(): string | null {
-  return verifySessionToken(cookies().get(COOKIE_NAME)?.value);
+export async function adminUser(): Promise<string | null> {
+  const cookieStore = await cookies();
+  return verifySessionToken(cookieStore.get(COOKIE_NAME)?.value);
 }
 
 /** Проверка cookie-сессии в API-роутах админки */
-export function isAdminRequest(): boolean {
-  return adminUser() !== null;
+export async function isAdminRequest(): Promise<boolean> {
+  return (await adminUser()) !== null;
 }
 
 export const ADMIN_COOKIE = COOKIE_NAME;

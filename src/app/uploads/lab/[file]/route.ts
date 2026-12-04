@@ -8,9 +8,10 @@ export const runtime = "nodejs";
  * пределы каталога загрузок через «../» нельзя. Файлы не меняются — у каждой
  * загрузки новое имя, — так что кэшируем надолго.
  */
-export async function GET(_req: Request, { params }: { params: { file: string } }) {
-  const type = contentTypeOf(params.file);
-  const buf = type ? await readPhoto(params.file) : null;
+export async function GET(_req: Request, { params }: { params: Promise<{ file: string }> }) {
+  const { file } = await params;
+  const type = contentTypeOf(file);
+  const buf = type ? await readPhoto(file) : null;
   if (!type || !buf) {
     return new Response("Not found", { status: 404 });
   }

@@ -11,7 +11,7 @@ test("грузится без ошибок в консоли", async ({ page }) 
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(e.message));
   await page.reload();
-  await expect(page).toHaveTitle(/ВайбМайнд/);
+  await expect(page).toHaveTitle("ИИ, который усиливает профессионалов и команды");
   expect(errors).toEqual([]);
 });
 
@@ -148,11 +148,14 @@ test("контакты: телефон и телеграм компании", as
   );
 });
 
-test("FAQ заметен в меню и на главной, Instagram доступен в футере", async ({ page }) => {
+test("FAQ заметен в меню и на главной, Instagram доступен в футере", async ({ page }, testInfo) => {
+  const menu = page.getByRole("button", { name: "Меню" });
+  if (testInfo.project.name === "mobile") await menu.click();
   await expect(page.locator("nav").getByRole("link", { name: "Вопросы и ответы" })).toHaveAttribute(
     "href",
     "/faq"
   );
+  if (testInfo.project.name === "mobile") await menu.click();
   await expect(page.getByRole("link", { name: "Открыть вопросы и ответы" })).toHaveAttribute(
     "href",
     "/faq"

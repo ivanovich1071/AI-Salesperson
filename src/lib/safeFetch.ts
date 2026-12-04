@@ -1,4 +1,6 @@
 import dns from "node:dns/promises";
+import { BlockList, isIP } from "node:net";
+import { Agent, fetch, type Response } from "undici";
 
 /**
  * Защита от SSRF для роутов, которые ходят по адресу, присланному пользователем.
@@ -17,6 +19,14 @@ const TIMEOUT_MS = 10_000;
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36";
 
+const globalV6 = new BlockList();
+globalV6.addSubnet("2000::", 3, "ipv6");
+const reservedV6 = new BlockList();
+reservedV6.addSubnet("2001::", 23, "ipv6");
+reservedV6.addSubnet("2001:db8::", 32, "ipv6");
+reservedV6.addSubnet("2002::", 16, "ipv6");
+reservedV6.addSubnet("3fff::", 20, "ipv6");
+
 function isPrivateV4(ip: string): boolean {
   const parts = ip.split(".").map(Number);
   if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
@@ -28,28 +38,25 @@ function isPrivateV4(ip: string): boolean {
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
   if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+  if (a === 192 && b === 0 && (parts[2] === 0 || parts[2] === 2)) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  if (a === 198 && b === 51 && parts[2] === 100) return true;
+  if (a === 203 && b === 0 && parts[2] === 113) return true;
   if (a >= 224) return true; // multicast и зарезервированные
   return false;
 }
 
 function isPrivateV6(ip: string): boolean {
-  const v = ip.toLowerCase().split("%")[0];
-  if (v === "::" || v === "::1") return true;
-  if (v.startsWith("fe80") || v.startsWith("fc") || v.startsWith("fd")) return true;
-  const mapped = v.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
-  if (mapped) return isPrivateV4(mapped[1]);
-  return false;
+  return !globalV6.check(ip, "ipv6") || reservedV6.check(ip, "ipv6");
 }
 
 /**
  * Проверяет, что адрес внешний и публичный.
  * Бросает исключение, если схема не та или хост резолвится в приватную сеть.
  *
- * Полной защиты от DNS rebinding здесь нет: между проверкой и запросом запись может
- * смениться. Для этого нужно подключаться к уже проверенному IP — избыточно для
- * задачи «прочитать сайт компании».
+ * Возвращает проверенные адреса для соединения. DNS повторно не используется.
  */
-export async function assertPublicUrl(raw: string): Promise<URL> {
+async function resolvePublicUrl(raw: string) {
   let url: URL;
   try {
     url = new URL(raw);
@@ -63,20 +70,12 @@ export async function assertPublicUrl(raw: string): Promise<URL> {
 
   const host = url.hostname.replace(/^\[|\]$/g, "");
 
-  // Голый IP в адресе проверяем сразу, без резолвера
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
-    if (isPrivateV4(host)) throw new Error("Внутренние адреса запрещены");
-    return url;
-  }
-  if (host.includes(":")) {
-    if (isPrivateV6(host)) throw new Error("Внутренние адреса запрещены");
-    return url;
-  }
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".internal")) {
     throw new Error("Внутренние адреса запрещены");
   }
 
-  const records = await dns.lookup(host, { all: true });
+  const family = isIP(host);
+  const records = family ? [{ address: host, family }] : await dns.lookup(host, { all: true });
   if (records.length === 0) throw new Error("Хост не резолвится");
 
   for (const { address, family } of records) {
@@ -84,7 +83,7 @@ export async function assertPublicUrl(raw: string): Promise<URL> {
     if (bad) throw new Error("Внутренние адреса запрещены");
   }
 
-  return url;
+  return { url, records };
 }
 
 /**
@@ -96,35 +95,46 @@ export async function safeFetchHtml(raw: string): Promise<string> {
   let current = raw;
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const url = await assertPublicUrl(current);
+    const { url, records } = await resolvePublicUrl(current);
+    const agent = new Agent({
+      connect: {
+        lookup(_hostname, options, callback) {
+          if (options.all) {
+            callback(null, records);
+          } else {
+            const { address, family } = records[0];
+            callback(null, address, family);
+          }
+        },
+      },
+    });
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
-    let res: Response;
     try {
-      res = await fetch(url, {
+      const res = await fetch(url, {
+        dispatcher: agent,
         signal: controller.signal,
         redirect: "manual",
         headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml" },
       });
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get("location");
+        if (!location) throw new Error("Редирект без адреса");
+        current = new URL(location, url).toString();
+        continue;
+      }
+
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const declared = Number(res.headers.get("content-length") ?? 0);
+      if (declared > MAX_BYTES) throw new Error("Страница слишком большая");
+
+      return await readCapped(res);
     } finally {
       clearTimeout(timer);
+      await agent.destroy();
     }
-
-    if (res.status >= 300 && res.status < 400) {
-      const location = res.headers.get("location");
-      if (!location) throw new Error("Редирект без адреса");
-      current = new URL(location, url).toString();
-      continue;
-    }
-
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-    const declared = Number(res.headers.get("content-length") ?? 0);
-    if (declared > MAX_BYTES) throw new Error("Страница слишком большая");
-
-    return await readCapped(res);
   }
 
   throw new Error("Слишком много редиректов");

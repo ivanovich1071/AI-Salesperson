@@ -20,7 +20,7 @@ const InputSchema = z.object({
   userRole: z.string().min(1),
   participantCount: z.number().int().nonnegative().optional().default(0),
   goals: z.string().optional().default(""),
-  data: z.record(z.unknown()).optional().default({}),
+  data: z.record(z.string(), z.unknown()).optional().default({}),
   matchScore: z.number().int().min(0).max(100).optional().default(0),
 });
 
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET() {
-  if (!isAdminRequest()) {
+  if (!(await isAdminRequest())) {
     return NextResponse.json({ error: "Требуется вход в админку." }, { status: 401 });
   }
   try {

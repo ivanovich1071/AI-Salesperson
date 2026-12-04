@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
 
 /** GET /api/bookings — список броней (только админ) */
 export async function GET() {
-  if (!isAdminRequest()) {
+  if (!(await isAdminRequest())) {
     return NextResponse.json({ error: "Требуется вход в админку." }, { status: 401 });
   }
   try {

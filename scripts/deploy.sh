@@ -14,6 +14,11 @@
 # ---------------------------------------------------------------------------
 set -u
 
+if [ "$(git branch --show-current)" != "main" ]; then
+  echo "Деплой vibemind.by запускается только из main." >&2
+  exit 1
+fi
+
 HOST="root@81.177.214.84"
 SITE="https://vibemind.by"
 SITE_OLD="https://81-177-214-84.nip.io"   # запасной адрес, пока домен не разошёлся по DNS

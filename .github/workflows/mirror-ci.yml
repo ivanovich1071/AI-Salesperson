@@ -1,0 +1,33 @@
+name: Проверка ветки vibemind.pro
+
+on:
+  push:
+    branches: [codex/vibemind-pro-mirror]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/codex/vibemind-pro-mirror'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: file:./mirror-ci.db
+      NEXT_PUBLIC_SITE_URL: https://vibemind.pro
+      SITE_INDEXABLE: "0"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run db:push -- --skip-generate
+      - run: node scripts/seed-lab.mjs
+      - run: npm run build
