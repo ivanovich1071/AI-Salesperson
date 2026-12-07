@@ -70,7 +70,7 @@ export default function ConsultationWidget() {
         aria-haspopup="dialog"
         aria-controls={CONSULTATION_DIALOG_ID}
         onClick={() => dialog.current?.showModal()}
-        className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-50 grid h-[4.25rem] w-[4.25rem] place-items-center overflow-hidden rounded-full border-[3px] border-white bg-[#b9f1e9] shadow-[0_6px_24px_rgba(7,61,61,0.28)] transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#08747a] motion-reduce:transition-none sm:bottom-6 sm:right-6 sm:h-20 sm:w-20"
+        className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-30 grid h-[4.25rem] w-[4.25rem] place-items-center overflow-hidden rounded-full border-[3px] border-white bg-[#b9f1e9] shadow-[0_6px_24px_rgba(7,61,61,0.28)] transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#08747a] motion-reduce:transition-none sm:bottom-6 sm:right-6 sm:h-20 sm:w-20"
       >
         {/* The pre-sized transparent WebP needs no runtime optimizer. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
