@@ -4,6 +4,7 @@ import "./globals.css";
 import JsonLd from "@/components/seo/JsonLd";
 import { graph, organizationLd, websiteLd } from "@/lib/seo/jsonLd";
 import { SITE_INDEXABLE, SITE_URL } from "@/lib/seo/profile";
+import ConsultationWidget from "@/components/landing/ConsultationWidget";
 
 /**
  * Базовый адрес сайта берем из общего профиля (`src/lib/seo/profile.ts`) — тем же
@@ -108,6 +109,7 @@ export default function RootLayout({
       </head>
       <body>
         {children}
+        {new URL(SITE_URL).origin === "https://vibemind.pro" && <ConsultationWidget />}
         {/^[1-9]\d{0,14}$/.test(metrikaId) && <Script id="yandex-metrika" strategy="afterInteractive">{`
           (function(m,e,t,r,i,k,a){
             m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};

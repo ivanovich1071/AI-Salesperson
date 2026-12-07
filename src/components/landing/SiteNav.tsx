@@ -1,11 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { NAV_LINKS } from "./navLinks";
+import { CONSULTATION_DIALOG_ID } from "./ConsultationWidget";
 
 export default function SiteNav() {
   const [menuOpen, setMenuOpen] = useState(false);
+
+  function openConsultation(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const dialog = document.getElementById(CONSULTATION_DIALOG_ID);
+    if (!(dialog instanceof HTMLDialogElement)) return;
+    event.preventDefault();
+    dialog.showModal();
+  }
 
   return (
     <nav className="fixed inset-x-0 top-0 z-40 border-b border-teal/10 bg-mist/90 backdrop-blur">
@@ -27,6 +36,7 @@ export default function SiteNav() {
           <li>
             <Link
               href="/app?new=1"
+              onClick={openConsultation}
               className="whitespace-nowrap rounded-2xl px-5 py-2.5 font-semibold text-white shadow-teal transition-all hover:-translate-y-0.5"
               style={{ background: "linear-gradient(135deg, #1ca5a8, #19c9a2)" }}
             >
@@ -58,7 +68,7 @@ export default function SiteNav() {
             </li>
           ))}
           <li className="pt-2">
-            <Link href="/app?new=1" className="btn-teal w-full justify-center">
+            <Link href="/app?new=1" onClick={openConsultation} className="btn-teal w-full justify-center">
               ИИ-консультация
             </Link>
           </li>
