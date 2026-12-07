@@ -23,6 +23,7 @@ interface ChatOptions {
   temperature?: number;
   system?: string;
   maxTokens?: number;
+  reasoningEffort?: "low";
 }
 
 type AudioMessage = {
@@ -91,6 +92,7 @@ async function requestChat(
         provider: FREE_CHAT_PROVIDER,
         temperature: opts.temperature ?? 0.4,
         max_tokens: opts.maxTokens ?? 1200,
+        ...(opts.reasoningEffort ? { reasoning: { effort: opts.reasoningEffort } } : {}),
         ...(opts.json ? { response_format: { type: "json_object" } } : {}),
       }),
     });
@@ -142,6 +144,14 @@ async function requestText(
 
 export function chatCompletion(userMessages: ChatMessage[], opts: ChatOptions = {}): Promise<string> {
   return requestText(userMessages, opts);
+}
+
+export function chatConsultation(messages: ChatMessage[], system: string): Promise<string> {
+  return requestText(
+    messages,
+    { system, maxTokens: 650, temperature: 0.25, reasoningEffort: "low" },
+    [...TEXT_MODELS].reverse(),
+  );
 }
 
 /** Вырезает JSON из ответа модели с markdown-обёрткой или пояснением перед JSON. */

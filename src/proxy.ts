@@ -19,7 +19,7 @@ const hits = new Map<string, Bucket>();
 
 type Rule = {
   key: string;
-  match: (path: string) => boolean;
+  match: (path: string, method: string) => boolean;
   /** Запросов в минуту с одного адреса */
   limit: number;
   /** Максимальный размер тела запроса */
@@ -33,6 +33,7 @@ const RULES: Rule[] = [
   { key: "transcribe", match: (p) => p.startsWith("/api/transcribe"), limit: 5, maxBody: 5 * 1024 * 1024 },
   // Все обращения к модели
   { key: "ai", match: (p) => p.startsWith("/api/ai/"), limit: 20, maxBody: JSON_BODY },
+  { key: "consultation", match: (p, method) => p === "/api/consultation/chat" && method === "POST", limit: 6, maxBody: 64 * 1024 },
   // Бронь слота — бот может забрать все расписание
   { key: "bookings", match: (p) => p.startsWith("/api/bookings"), limit: 5, maxBody: JSON_BODY },
   // Публичный роут, пишет в базу
@@ -75,7 +76,7 @@ export function proxy(req: NextRequest) {
   if (process.env.RATE_LIMIT_DISABLED === "1") return NextResponse.next();
 
   const path = req.nextUrl.pathname;
-  const rule = RULES.find((r) => r.match(path));
+  const rule = RULES.find((r) => r.match(path, req.method));
   if (!rule) return NextResponse.next();
 
   const declared = Number(req.headers.get("content-length") ?? 0);

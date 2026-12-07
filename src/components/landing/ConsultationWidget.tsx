@@ -7,6 +7,7 @@ import Link from "next/link";
 export const CONSULTATION_DIALOG_ID = "vibemind-consultation";
 const TITLE = "VibeMind Консультант";
 const AVATAR = "/images/vibemind-consultant.webp";
+const CHAT_API = "/api/consultation/chat";
 const PAGES = new Set(["/", "/course", "/solutions", "/faq"]);
 
 type Message = { role: "user" | "assistant"; content: string };
@@ -15,16 +16,25 @@ export default function ConsultationWidget() {
   const pathname = usePathname();
   const dialog = useRef<HTMLDialogElement>(null);
   const conversation = useRef<HTMLDivElement>(null);
-  const [preview, setPreview] = useState(false);
+  const [available, setAvailable] = useState<boolean | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    // The VPS preview is reached through the local SSH tunnel. The public proxy blocks the API.
-    setPreview(["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname));
-  }, []);
+    if (!PAGES.has(pathname)) return;
+    const request = new AbortController();
+    fetch(CHAT_API, {
+      cache: "no-store",
+      credentials: "omit",
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(6000)]),
+    })
+      .then(async (response) => response.ok && (await response.json()).available === true)
+      .then((ready) => { if (!request.signal.aborted) setAvailable(ready); })
+      .catch(() => { if (!request.signal.aborted) setAvailable(false); });
+    return () => request.abort();
+  }, [pathname]);
 
   useEffect(() => {
     const list = conversation.current;
@@ -34,25 +44,28 @@ export default function ConsultationWidget() {
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const content = draft.trim();
-    if (!preview || !content || sending) return;
-    const history = [...messages, { role: "user" as const, content }].slice(-12);
-    setMessages(history);
+    if (!available || !content || sending) return;
+    const next = [...messages, { role: "user" as const, content }];
+    setMessages(next);
     setDraft("");
     setError(false);
     setSending(true);
 
     try {
-      const response = await fetch("/api/ai/chat", {
+      const response = await fetch(CHAT_API, {
         method: "POST",
+        credentials: "omit",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: history }),
+        body: JSON.stringify({ messages: next.slice(-8) }),
         signal: AbortSignal.timeout(70_000),
       });
       if (!response.ok) throw new Error("Consultation request failed");
       const data: { reply?: unknown } = await response.json();
       if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("Missing consultation reply");
-      setMessages([...history, { role: "assistant", content: data.reply }]);
+      setMessages([...next, { role: "assistant" as const, content: data.reply }].slice(-24));
     } catch {
+      setMessages(messages);
+      setDraft((current) => current || content);
       setError(true);
     } finally {
       setSending(false);
@@ -101,7 +114,7 @@ export default function ConsultationWidget() {
             </button>
           </div>
 
-          {preview ? (
+          {available ? (
             <>
               <div ref={conversation} role="log" aria-label="Переписка" className="min-h-28 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
                 <p className="rounded-2xl bg-[#edf6f5] p-3">Здравствуйте! Задайте вопрос об обучении команды или внедрении ИИ.</p>
@@ -113,16 +126,19 @@ export default function ConsultationWidget() {
               </div>
               <form onSubmit={send} className="shrink-0 border-t border-[#e1eeec] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
                 {sending && <p role="status" className="mb-2 text-sm">Консультант готовит ответ…</p>}
-                {error && <p role="status" className="mb-2 text-sm">Не удалось получить ответ. Можно повторить вопрос или <Link onClick={() => dialog.current?.close()} href="/#contacts" className="underline">связаться с командой</Link>.</p>}
+                {error && <p role="status" className="mb-2 text-sm">Консультант временно недоступен. Попробуйте позже или свяжитесь с командой.</p>}
                 <div className="flex items-end gap-2">
                   <textarea rows={2} maxLength={1500} aria-label="Ваш вопрос" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Ваш вопрос" className="min-w-0 flex-1 resize-none rounded-xl border border-[#bfd9d7] px-3 py-2 text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#08747a]" />
                   <button type="submit" disabled={sending || !draft.trim()} className="rounded-xl bg-[#08747a] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Отправить</button>
                 </div>
+                <Link onClick={() => dialog.current?.close()} href="/#contacts" className="mt-3 inline-block text-sm font-medium text-[#08747a] underline">Связаться с командой</Link>
               </form>
             </>
           ) : (
             <div className="overflow-y-auto px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-              <p className="mb-4 text-sm leading-relaxed">ИИ‑консультация пока недоступна. По вопросам обучения и внедрения ИИ можно обратиться к команде ВайбМайнд.</p>
+              <p className="mb-4 text-sm leading-relaxed" role="status">
+                {available === null ? "Подключаем консультанта…" : "ИИ‑консультация временно недоступна. По вопросам обучения и внедрения ИИ можно обратиться к команде ВайбМайнд."}
+              </p>
               <Link href="/#contacts" onClick={() => dialog.current?.close()} className="inline-flex rounded-xl bg-[#08747a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#075c60] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#08747a]">
                 Связаться с командой
               </Link>
