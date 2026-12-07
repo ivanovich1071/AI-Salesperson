@@ -11,7 +11,7 @@ const hooks = registerHooks({
     return next(specifier, context);
   },
 });
-const { chatCompletion, chatConsultation, chatJson, transcribeAudio } = await import(routerUrl.href);
+const { chatCompletion, chatJson, transcribeAudio } = await import(routerUrl.href);
 hooks.deregister();
 
 const TEXT_PRIMARY = "openrouter/free";
@@ -52,17 +52,6 @@ test("text falls back only to a named free model, with the zero price cap", asyn
   const calls = capture(t, [new Response(null, { status: 429 }), result("Ответ")]);
   assert.equal(await chatCompletion(userMessages, { system: "Test" }), "Ответ");
   assert.deepEqual(calls.map((call) => call.body.model), [TEXT_PRIMARY, TEXT_BACKUP]);
-});
-
-test("the public consultation tries Flint first and sends only bounded free requests", async (t) => {
-  const calls = capture(t, [new Response(null, { status: 429 }), result("Ответ")]);
-  assert.equal(await chatConsultation(userMessages, "Только факты о курсе"), "Ответ");
-  assert.deepEqual(calls.map(({ body }) => body.model), [TEXT_BACKUP, TEXT_PRIMARY]);
-  for (const { body } of calls) {
-    assert.deepEqual(body.reasoning, { effort: "low" });
-    assert.equal(body.max_tokens, 650);
-    assert.deepEqual(body.messages[0], { role: "system", content: "Только факты о курсе" });
-  }
 });
 
 test("text fails safely if neither free route is available", async (t) => {

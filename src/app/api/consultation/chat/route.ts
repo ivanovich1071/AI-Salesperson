@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { chatConsultation } from "@/lib/openrouter";
 import { COURSE } from "@/lib/seo/profile";
+import { chatWithWikiVibe, wikiVibeConfigured } from "@/lib/wikivibe";
 
 export const runtime = "nodejs";
 
@@ -29,7 +29,7 @@ const system = [
 const noCache = { "Cache-Control": "no-store" };
 
 export function GET() {
-  return NextResponse.json({ available: Boolean(process.env.OPENROUTER_API_KEY) }, { headers: noCache });
+  return NextResponse.json({ available: wikiVibeConfigured() }, { headers: noCache });
 }
 
 export async function POST(req: Request) {
@@ -43,10 +43,10 @@ export async function POST(req: Request) {
   }
 
   try {
-    const reply = (await chatConsultation(parsed.data.messages, system)).trim().slice(0, 1500);
+    const reply = (await chatWithWikiVibe(parsed.data.messages, system)).slice(0, 1500);
     return NextResponse.json({ reply }, { headers: noCache });
   } catch (error) {
-    // Transport errors from the OpenRouter client contain statuses, not request payloads.
+    // The WikiVibe adapter exposes safe metadata for errors.
     console.error("[consultation/chat]", error instanceof Error ? error.message : "Request failed");
     return NextResponse.json(
       { error: "Консультант временно недоступен. Попробуйте позже или свяжитесь с командой." },
