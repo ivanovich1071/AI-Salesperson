@@ -9,7 +9,7 @@ const MAX_AUDIO_BYTES = 5 * 1024 * 1024;
 
 /**
  * POST /api/transcribe (multipart: audio)
- * Whisper Large V3 через OpenRouter. Возвращает «сырой» текст без постобработки.
+ * Распознавание речи через бесплатные модели OpenRouter.
  */
 export async function POST(req: NextRequest) {
   try {
